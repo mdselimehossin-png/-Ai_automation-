@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AutoAI Media — নির্বাচিত বিষয়ে অল-সোশ্যাল মিডিয়া অটোমেশন</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Hind Siliguri', 'Inter', sans-serif; background: radial-gradient(circle at top right, #17153b 0%, #050811 55%); }
+    .glass { background: rgba(15, 23, 42, 0.82); backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.08); }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+  </style>
+</head>
+<body class="text-slate-100 min-h-screen">
+
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 space-y-2 max-w-sm"></div>
+
+  <!-- Top Navbar -->
+  <header class="border-b border-white/10 glass sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-cyan-400 flex items-center justify-center font-bold text-white text-lg shadow-lg">AI</div>
+        <div>
+          <h1 class="font-bold text-white text-base md:text-lg leading-tight">AutoAI Social Studio</h1>
+          <p class="text-[11px] text-cyan-300">নির্বাচিত বিষয়: <span id="activeSubjectBadge" class="font-bold text-amber-300">Crypto & Bitcoin News</span></p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="aiEngineStatus" class="text-xs px-2.5 py-1 rounded-lg bg-slate-900 border border-white/10 text-rose-400">● API Key নেই</span>
+        <button onclick="scrollToEl('apiSection')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">⚙️ API ও সেটিংস</button>
+        <button onclick="toggleHistoryDrawer()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold">🗂️ হিস্ট্রি (<span id="histCount">0</span>)</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-8">
+
+    <!-- History Drawer -->
+    <section id="historyDrawer" class="hidden glass rounded-2xl p-5 space-y-3 border-cyan-500/30">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-cyan-300">🗂️ পূর্বে তৈরি ও অটো-পোস্ট হওয়া কনটেন্ট</h3>
+        <button onclick="toggleHistoryDrawer()" class="text-xs text-slate-400 hover:text-white">✕ বন্ধ করুন</button>
+      </div>
+      <div id="historyList" class="grid md:grid-cols-3 gap-3 max-h-64 overflow-y-auto"></div>
+    </section>
+
+    <!-- STEP 1: PERMANENT SUBJECT SELECTION -->
+    <section class="glass rounded-2xl p-5 md:p-6 space-y-4 border-indigo-500/30">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-bold text-white">১. আপনার স্থায়ী বিষয় (Subject) নির্বাচন করুন</h2>
+          <p class="text-xs text-slate-400">আপনি যে বিষয়টি সিলেক্ট করবেন, AI সব সময় সেই বিষয়ের উপরেই খবর/তথ্য খুঁজে কাজ করবে ও পোস্ট করবে।</p>
+        </div>
+        <button id="fetchLiveBtn" onclick="fetchLiveForSubject(false)" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-lg">📡 আজকের লাইভ আপডেট দেখুন</button>
+      </div>
+
+      <div id="subjectGrid" class="flex flex-wrap gap-2"></div>
+
+      <div class="grid md:grid-cols-3 gap-3 pt-1">
+        <input id="customSubjectInput" type="text" placeholder="অথবা নিজের কাস্টম বিষয় লিখুন (যেমন: অনলাইন গ্যাজেট বিজনেস)..." class="md:col-span-2 px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/10 text-sm focus:outline-none focus:border-indigo-500">
+        <button onclick="lockSubject()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">🔒 এই বিষয়টি স্থায়ীভাবে সেট করুন</button>
+      </div>
+
+      <!-- Live Feed Box -->
+      <div id="liveFeedBox" class="hidden bg-slate-950/80 border border-white/10 rounded-xl p-3.5 space-y-2">
+        <div id="cryptoTicker" class="hidden flex flex-wrap gap-2 text-xs"></div>
+        <div id="liveNewsGrid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+      </div>
+    </section>
+
+    <!-- STEP 2: SOCIAL MEDIA OPTIONS + RULES UNDER EACH -->
+    <section class="space-y-4">
+      <div>
+        <h2 class="text-lg font-bold text-white">২. সোশ্যাল মিডিয়া প্ল্যাটফর্ম ও অটোমেশনের নিয়মকানুন</h2>
+        <p class="text-xs text-slate-400">যে প্ল্যাটফর্মগুলোতে AI অটো-পোস্ট করবে সেগুলো টিক দিন। প্রতিটি মিডিয়ার নিচে কাজের পদ্ধতি ও নিয়মকানুন দেওয়া আছে।</p>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-5">
+
+        <!-- FACEBOOK -->
+        <div class="glass rounded-2xl p-5 space-y-3 border-blue-500/30">
+          <div class="flex items-center justify-between">
+            <label class="flex items-center gap-2.5 cursor-pointer">
+              <input id="plat_facebook" type="checkbox" checked onchange="savePlatforms()" class="w-4 h-4 accent-blue-500">
+              <span class="text-base font-bold text-blue-400">📘 Facebook (ফেসবুক পেজ)</span>
+            </label>
+            <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300">Webhook / Auto</span>
+          </div>
+          <input id="acc_fbPage" type="text" onchange="savePlatforms()" placeholder="আপনার Facebook Page-এর নাম বা ID (ঐচ্ছিক)" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/10 text-xs">
+          <div class="bg-slate-950/80 border border-white/5 rounded-xl p-3.5 text-xs text-slate-300 space-y-1.5">
+            <p class="font-bold text-blue-300">📌 Facebook অটোমেশন কীভাবে কাজ করবে ও নিয়মকানুন:</p>
+            <ul class="list-disc pl-4 space-y-1 text-slate-400">
+              <li><b>কাজের পদ্ধতি:</b> AI আপনার নির্বাচিত বিষয় অনুযায়ী আকর্ষণীয় গল্প, হুক লাইন ও হ্যাশট্যাগসহ পোস্ট লিখবে এবং Make.com Webhook-এর মাধ্যমে পেজে অটো-পোস্ট পাঠাবে।</li>
+              <li><b>নিয়ম ১:</b> ব্যক্তিগত প্রোফাইলে অটো-পোস্ট হয় না; অবশ্যই একটি <b>Facebook Page</b> থাকতে হবে।</li>
+              <li><b>নিয়ম ২:</b> ক্যাপশনের ভেতর বেশি বাইরের লিংক দিলে রিচ কমে যায়, তাই AI লিংক ছাড়া পরিষ্কার CTA (যেমন: কমেন্ট করুন) ব্যবহার করে।</li>
+              <li><b>নিয়ম ৩:</b> দিনে ২–৪টি পোস্টের বেশি একসাথে না করাই নিরাপদ (স্প্যাম এড়াতে)।</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- TWITTER (X) -->
+        <div class="glass rounded-2xl p-5 space-y-3 border-slate-500/40">
+          <div class="flex items-center justify-between">
+            <label class="flex items-center gap-2.5 cursor-pointer">
+              <input id="plat_twitter" type="checkbox" checked onchange="savePlatforms()" class="w-4 h-4 accent-slate-300">
+              <span class="text-base font-bold text-white">𝕏 Twitter (X)</span>
+            </label>
+            <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-white/10 text-slate-300">Webhook / Auto</span>
+          </div>
+          <input id="acc_xHandle" type="text" onchange="savePlatforms()" placeholder="আপনার X @username (ঐচ্ছিক)" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/10 text-xs">
+          <div class="bg-slate-950/80 border border-white/5 rounded-xl p-3.5 text-xs text-slate-300 space-y-1.5">
+            <p class="font-bold text-slate-200">📌 Twitter (X) অটোমেশন কীভাবে কাজ করবে ও নিয়মকানুন:</p>
+            <ul class="list-disc pl-4 space-y-1 text-slate-400">
+              <li><b>কাজের পদ্ধতি:</b> AI মূল খবরের সারসংক্ষেপ ও ট্রেন্ডিং টপিককে ছোট, ধারালো ফরম্যাটে সাজিয়ে Make.com / X অ্যাপের মাধ্যমে টুইট করে।</li>
+              <li><b>নিয়ম ১:</b> প্রতিটি পোস্ট অবশ্যই <b>২৮০ অক্ষরের (Characters)</b> মধ্যে হতে হবে—AI অটোমেটিক এটি নিয়ন্ত্রণ করে।</li>
+              <li><b>নিয়ম ২:</b> ১–২টির বেশি হ্যাশট্যাগ ব্যবহার না করা ভালো, নইলে X অ্যালগরিদম রিচ কমিয়ে দেয়।</li>
+              <li><b>নিয়ম ৩:</b> একই লেখা বারবার পোস্ট করলে X অ্যাকাউন্ট লিমিট হতে পারে, তাই AI প্রতিবার নতুন ভঙ্গিতে লেখে।</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- INSTAGRAM -->
+        <div class="glass rounded-2xl p-5 space-y-3 border-pink-500/30">
+          <div class="flex items-center justify-between">
+            <label class="flex items-center gap-2.5 cursor-pointer">
+              <input id="plat_instagram" type="checkbox" checked onchange="savePlatforms()" class="w-4 h-4 accent-pink-500">
+              <span class="text-base font-bold text-pink-400">📸 Instagram</span>
+            </label>
+            <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-pink-500/20 text-pink-300">Image Required</span>
+          </div>
+          <input id="acc_igUser" type="text" onchange="savePlatforms()" placeholder="আপনার Instagram @username (ঐচ্ছিক)" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/10 text-xs">
+          <div class="bg-slate-950/80 border border-white/5 rounded-xl p-3.5 text-xs text-slate-300 space-y-1.5">
+            <p class="font-bold text-pink-300">📌 Instagram অটোমেশন কীভাবে কাজ করবে ও নিয়মকানুন:</p>
+            <ul class="list-disc pl-4 space-y-1 text-slate-400">
+              <li><b>কাজের পদ্ধতি:</b> ছবি আপলোড না করলেও AI নিজেই ১:১ সাইজের গ্রাফিক তৈরি করে (ImgBB Key দিলে অটো-লিংক হয়) এবং ১০–১৫টি হ্যাশট্যাগসহ ক্যাপশন লিখে Instagram-এ পাঠায়।</li>
+              <li><b>নিয়ম ১ (সবচেয়ে জরুরি):</b> Instagram-এ শুধু লেখা পোস্ট হয় না—অবশ্যই একটি <b>ছবি (.jpg/.png ডাইরেক্ট লিংক)</b> থাকতে হবে।</li>
+              <li><b>নিয়ম ২:</b> অটো-পোস্টের জন্য অ্যাকাউন্টটি <b>Business বা Creator Account</b> হতে হবে এবং Facebook Page-এর সাথে লিংক থাকতে হবে।</li>
+              <li><b>নিয়ম ৩:</b> ক্যাপশনের ভেতর ক্লিকেবল লিংক কাজ করে না; তাই বায়ো লিংক (Link in Bio) উল্লেখ করতে হয়।</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- TELEGRAM -->
+        <div class="glass rounded-2xl p-5 space-y-3 border-sky-500/30">
+          <div class="flex items-center justify-between">
+            <label class="flex items-center gap-2.5 cursor-pointer">
+              <input id="plat_telegram" type="checkbox" checked onchange="savePlatforms()" class="w-4 h-4 accent-sky-500">
+              <span class="text-base font-bold text-sky-400">✈️ Telegram (সরাসরি অটো-পোস্ট)</span>
+            </label>
+            <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">100% Direct Free</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="c_tgToken" type="password" onchange="saveAllSettings()" placeholder="Bot Token (BotFather থেকে)" class="px-3 py-2 rounded-xl bg-slate-950 border border-white/10 text-xs">
+            <input id="c_tgChatId" type="text" onchange="saveAllSettings()" placeholder="Channel @username বা ID" class="px-3 py-2 rounded-xl bg-slate-950 border border-white/10 text-xs">
+          </div>
+          <div class="bg-slate-950/80 border border-white/5 rounded-xl p-3.5 text-xs text-slate-300 space-y-1.5">
+            <p class="font-bold text-sky-300">📌 Telegram অটোমেশন কীভাবে কাজ করবে ও নিয়মকানুন:</p>
+            <ul class="list-disc pl-4 space-y-1 text-slate-400">
+              <li><b>কাজের পদ্ধতি:</b> এটি কোনো থার্ড-পার্টি ছাড়াই সরাসরি আপনার ব্রাউজার থেকে টেলিগ্রাম চ্যানেলে লাইভ ছবি ও লেখা পোস্ট করে দেয়।</li>
+              <li><b>নিয়ম ১:</b> Telegram-এ <b>@BotFather</b>-এ গিয়ে `/newbot` কমান্ড দিয়ে একটি বট বানিয়ে Bot Token নিন।</li>
+              <li><b>নিয়ম ২:</b> আপনার Telegram Channel-এ ওই বটটিকে <b>Admin (অ্যাডমিন)</b> বানিয়ে Post Messages পারমিশন দিন।</li>
+              <li><b>নিয়ম ৩:</b> ছবিসহ পোস্ট করলে ক্যাপশন ১০২৪ অক্ষরের মধ্যে এবং শুধু টেক্সট ৪০০০ অক্ষরের মধ্যে হতে হবে।</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- OTHERS SOCIAL MEDIA (Full Width Card) -->
+        <div class="md:col-span-2 glass rounded-2xl p-5 space-y-4 border-purple-500/30">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-bold text-purple-300">🌐 Others Social Media (অন্যান্য সোশ্যাল মিডিয়া ও ব্লগ)</h3>
+            <span class="text-[11px] text-slate-400">প্রয়োজন অনুযায়ী যেকোনোটি চালু রাখুন</span>
+          </div>
+
+          <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+            <label class="flex items-center gap-2 bg-slate-950/80 p-3 rounded-xl border border-white/10 cursor-pointer">
+              <input id="plat_bluesky" type="checkbox" checked onchange="savePlatforms()" class="accent-blue-500"> <span>🦋 <b>Bluesky</b> (Direct API)</span>
+            </label>
+            <label class="flex items-center gap-2 bg-slate-950/80 p-3 rounded-xl border border-white/10 cursor-pointer">
+              <input id="plat_linkedin" type="checkbox" checked onchange="savePlatforms()" class="accent-sky-500"> <span>💼 <b>LinkedIn</b> (Webhook)</span>
+            </label>
+            <label class="flex items-center gap-2 bg-slate-950/80 p-3 rounded-xl border border-white/10 cursor-pointer">
+              <input id="plat_tiktok" type="checkbox" checked onchange="savePlatforms()" class="accent-teal-400"> <span>🎵 <b>TikTok / Reels</b> (Script + Tag)</span>
+            </label>
+            <label class="flex items-center gap-2 bg-slate-950/80 p-3 rounded-xl border border-white/10 cursor-pointer">
+              <input id="plat_pinterest" type="checkbox" checked onchange="savePlatforms()" class="accent-rose-500"> <span>📌 <b>Pinterest</b> (Pin + SEO)</span>
+            </label>
+            <label class="flex items-center gap-2 bg-slate-950/80 p-3 rounded-xl border border-white/10 cursor-pointer">
+              <input id="plat_youtube" type="checkbox" onchange="savePlatforms()" class="accent-red-500"> <span>▶️ <b>YouTube Shorts</b> (Title/SEO)</span>
+            </label>
+            <label class="flex items-center gap-2 bg-slate-950/80 p-3 rounded-xl border border-white/10 cursor-pointer">
+              <input id="plat_blog" type="checkbox" checked onchange="savePlatforms()" class="accent-amber-500"> <span>📝 <b>WordPress / Blogger</b> (Article)</span>
+            </label>
+          </div>
+
+          <div class="bg-slate-950/80 border border-white/5 rounded-xl p-4 text-xs text-slate-300 space-y-1.5">
+            <p class="font-bold text-purple-300">📌 Others Social Media অটোমেশন কীভাবে কাজ করবে ও নিয়মকানুন:</p>
+            <div class="grid md:grid-cols-2 gap-3 text-slate-400 pt-1">
+              <ul class="list-disc pl-4 space-y-1">
+                <li><b>Bluesky (সরাসরি পোস্ট):</b> নিচের সেটিংসে Bluesky Handle ও App Password দিলে ব্রাউজার থেকেই সরাসরি ৩০০ অক্ষরের মধ্যে পোস্ট হয়।</li>
+                <li><b>LinkedIn:</b> প্রফেশনাল ও তথ্যবহুল টোনে তৈরি হয়ে Make.com Webhook দিয়ে প্রোফাইল বা Company Page-এ যায়।</li>
+                <li><b>TikTok & YouTube Shorts:</b> ভিডিওর ৩-সেকেন্ড হুক, স্ক্রিপ্ট, ক্যাপশন এবং ভাইরাল হ্যাশট্যাগ তৈরি করে দেয়।</li>
+              </ul>
+              <ul class="list-disc pl-4 space-y-1">
+                <li><b>Pinterest:</b> ভার্টিক্যাল পিনের (২:৩) SEO টাইটেল ও ডেসক্রিপশন তৈরি করে বোর্ডে পাঠায়।</li>
+                <li><b>WordPress / Blogger:</b> পূর্ণাঙ্গ H2/P ফরম্যাটে SEO আর্টিকেল তৈরি করে। WordPress App Password দিয়ে সরাসরি Draft/Publish হয়, আর Blogger Make.com দিয়ে অটো-পোস্ট হয়।</li>
+                <li><b>কমন নিয়ম:</b> প্রতিটি প্ল্যাটফর্মের টোন আলাদা রাখতে AI একসাথেই ভিন্ন ভিন্ন ফরম্যাটে লেখা তৈরি করে।</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- STEP 3: AI WORKSPACE & CONTINUOUS AUTOPILOT -->
+    <section class="glass rounded-2xl p-5 md:p-6 space-y-5 border-emerald-500/30">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-white">৩. AI অটোপাইলট ও অটো-লুপ কন্ট্রোল</h2>
+          <p class="text-xs text-slate-400">আপনার নির্বাচিত বিষয় (<b id="subjectEcho" class="text-amber-300">Crypto & Bitcoin News</b>) অনুযায়ী AI সব সময় কাজ করবে।</p>
+        </div>
+        <div class="flex flex-wrap gap-2 text-xs">
+          <select id="autoLang" class="px-3 py-2 rounded-xl bg-slate-950 border border-white/10">
+            <option value="Bangla (বাংলা)">ভাষা: বাংলা</option>
+            <option value="English">Language: English</option>
+            <option value="Bangla + English Mixed">বাংলা + ইংরেজি মিক্সড</option>
+          </select>
+          <label class="cursor-pointer px-3 py-2 rounded-xl bg-slate-950 border border-white/10 hover:border-cyan-400">
+            📸 ছবি দিন (ঐচ্ছিক) <input id="autoPhotoInput" type="file" accept="image/*" onchange="handlePhoto(event)" class="hidden">
+          </label>
+        </div>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-4">
+        <button id="runOnceBtn" onclick="runAutopilotCycle()" class="py-3.5 px-5 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-cyan-500 hover:opacity-95 text-white font-bold text-sm shadow-xl">
+          🚀 এখনই নির্বাচিত বিষয়ে AI কনটেন্ট তৈরি ও অটো-পোস্ট করুন
+        </button>
+
+        <div class="flex flex-wrap items-center gap-2 bg-slate-950/80 p-2.5 rounded-xl border border-white/10">
+          <span class="text-xs text-slate-300 pl-1">⏱️ সব সময় অটো চলবে (প্রতি</span>
+          <input id="loopMinutes" type="number" min="1" value="60" class="w-16 px-2 py-1.5 rounded-lg bg-slate-900 border border-white/10 text-xs text-center">
+          <span class="text-xs text-slate-300">মিনিট):</span>
+          <button id="loopBtn" onclick="toggleAlwaysOnLoop()" class="ml-auto px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">▶ চালু করুন</button>
+        </div>
+      </div>
+
+      <div id="pipelineLog" class="hidden bg-slate-950 border border-white/10 rounded-xl p-3.5 text-xs space-y-1 text-cyan-300"></div>
+
+      <!-- Generated Platform Cards -->
+      <div id="resultsSection" class="hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-bold text-emerald-400 text-sm">✅ নির্বাচিত মিডিয়াগুলোর জন্য AI তৈরি ও অপটিমাইজ করেছে:</h3>
+          <button onclick="publishSelectedPlatforms()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">🚀 সব সিলেক্ট করা মিডিয়ায় পোস্ট করুন</button>
+        </div>
+        <div id="resultsGrid" class="grid md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+      <canvas id="autoGraphicCanvas" width="1080" height="1080" class="hidden"></canvas>
+    </section>
+
+    <!-- STEP 4: API & CREDENTIALS SETTINGS -->
+    <section id="apiSection" class="glass rounded-2xl p-5 md:p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-base font-bold text-indigo-300">⚙️ ৪. API Key ও কানেকশন সেটিংস (একবার সেভ করলেই হবে)</h2>
+        <button onclick="detectGeminiModels(false)" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold">🔍 Gemini Key যাচাই ও মডেল লোড</button>
+      </div>
+
+      <div class="grid md:grid-cols-3 gap-3">
+        <input id="c_geminiKey" type="password" placeholder="Google Gemini API Key (aistudio.google.com)" class="px-3 py-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs">
+        <select id="c_geminiModel" class="px-3 py-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs">
+          <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+          <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+        </select>
+        <input id="c_imgbbKey" type="password" placeholder="ImgBB Free Key (api.imgbb.com - Instagram ছবির জন্য)" class="px-3 py-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs">
+      </div>
+
+      <div class="grid md:grid-cols-3 gap-3">
+        <input id="c_webhookUrl" type="url" placeholder="Make.com / n8n Webhook URL (FB/IG/X/LinkedIn/TikTok/Blogger)" class="md:col-span-3 px-3 py-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs">
+        <input id="c_bskyHandle" type="text" placeholder="Bluesky Handle (name.bsky.social)" class="px-3 py-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs">
+        <input id="c_bskyPass" type="password" placeholder="Bluesky App Password" class="px-3 py-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs">
+        <input id="c_wpUrl" type="url" placeholder="WordPress Site URL (ঐচ্ছিক)" class="px-3 py-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs">
+      </div>
+
+      <div class="flex flex-wrap justify-between items-center gap-3">
+        <div class="flex gap-2">
+          <input id="c_wpUser" type="text" placeholder="WP Username" class="px-3 py-2 rounded-xl bg-slate-950 border border-white/10 text-xs">
+          <input id="c_wpPass" type="password" placeholder="WP App Password" class="px-3 py-2 rounded-xl bg-slate-950 border border-white/10 text-xs">
+        </div>
+        <button onclick="saveAllSettings()" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">✅ সব সেটিংস সেভ করুন</button>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const SUBJECTS = [
+      { id: "crypto", icon: "🪙", name: "Crypto & Bitcoin News", type: "crypto" },
+      { id: "bd_news", icon: "📰", name: "Breaking & BD News", rss: "https://news.google.com/rss?hl=bn&gl=BD&ceid=BD:bn" },
+      { id: "world_news", icon: "🌍", name: "World News", rss: "https://news.google.com/rss/headlines/section/topic/WORLD?hl=en-US&gl=US&ceid=US:en" },
+      { id: "tech_ai", icon: "🤖", name: "Tech & AI Updates", rss: "https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=en-US&gl=US&ceid=US:en" },
+      { id: "business", icon: "📈", name: "Business & Finance", rss: "https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=en-US&gl=US&ceid=US:en" },
+      { id: "sports", icon: "🏏", name: "Sports & Cricket", rss: "https://news.google.com/rss/headlines/section/topic/SPORTS?hl=en-US&gl=US&ceid=US:en" },
+      { id: "entertainment", icon: "🎬", name: "Entertainment & Viral", rss: "https://news.google.com/rss/headlines/section/topic/ENTERTAINMENT?hl=en-US&gl=US&ceid=US:en" },
+      { id: "ecommerce", icon: "🛍️", name: "E-commerce & Product" },
+      { id: "health", icon: "🏥", name: "Health & Fitness" },
+      { id: "islamic", icon: "🕌", name: "Islamic & Motivation" },
+      { id: "jobs", icon: "🎓", name: "Education & Jobs" },
+      { id: "gaming", icon: "🎮", name: "Gaming & Travel" }
+    ];
+
+    let state = JSON.parse(localStorage.getItem("autoai_subject_v1")) || {
+      subject: { id: "crypto", name: "Crypto & Bitcoin News", type: "crypto" },
+      platforms: { facebook: true, twitter: true, instagram: true, telegram: true, bluesky: true, linkedin: true, tiktok: true, pinterest: true, youtube: true, blog: true },
+      accounts: { fbPage: "", xHandle: "", igUser: "" },
+      connections: { geminiKey: "", geminiModel: "gemini-2.5-flash", availableModels: ["gemini-2.5-flash", "gemini-2.0-flash"], imgbbKey: "", webhookUrl: "", tgToken: "", tgChatId: "", bskyHandle: "", bskyPass: "", wpUrl: "", wpUser: "", wpPass: "" },
+      history: []
+    };
+
+    let uploadedPhotoB64 = null, uploadedPhotoMime = null, lastBundle = null, lastImageUrl = "", loopTimer = null, liveTopicCache = "";
+
+    function toast(msg, type = "info") {
+      const c = { ok: "border-emerald-500/50 text-emerald-300", err: "border-rose-500/50 text-rose-300", info: "border-indigo-500/50 text-cyan-200" };
+      const el = document.createElement("div");
+      el.className = `glass px-4 py-3 rounded-xl border text-xs font-medium shadow-2xl ${c[type] || c.info}`;
+      el.innerText = msg; document.getElementById("toastBox").appendChild(el);
+      setTimeout(() => el.remove(), 4000);
+    }
+
+    function saveState() { localStorage.setItem("autoai_subject_v1", JSON.stringify(state)); refreshUI(); }
+    function scrollToEl(id) { document.getElementById(id).scrollIntoView({ behavior: "smooth" }); }
+
+    function refreshUI() {
+      document.getElementById("activeSubjectBadge").innerText = state.subject.name;
+      document.getElementById("subjectEcho").innerText = state.subject.name;
+      document.getElementById("histCount").innerText = state.history.length;
+      const badge = document.getElementById("aiEngineStatus");
+      badge.className = state.connections.geminiKey ? "text-xs px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300" : "text-xs px-2.5 py-1 rounded-lg bg-slate-900 border border-white/10 text-rose-400";
+      badge.innerText = state.connections.geminiKey ? `● ${state.connections.geminiModel}` : "● API Key নেই";
+
+      Object.keys(state.platforms).forEach(p => { const el = document.getElementById("plat_" + p); if (el) el.checked = state.platforms[p]; });
+      document.getElementById("acc_fbPage").value = state.accounts.fbPage || "";
+      document.getElementById("acc_xHandle").value = state.accounts.xHandle || "";
+      document.getElementById("acc_igUser").value = state.accounts.igUser || "";
+      Object.keys(state.connections).forEach(k => { const el = document.getElementById("c_" + k); if (el && typeof state.connections[k] === "string") el.value = state.connections[k]; });
+      const sel = document.getElementById("c_geminiModel");
+      sel.innerHTML = (state.connections.availableModels || ["gemini-2.5-flash"]).map(m => `<option value="${m}" ${m === state.connections.geminiModel ? "selected" : ""}>${m}</option>`).join("");
+      renderSubjects();
+    }
+
+    function renderSubjects() {
+      const g = document.getElementById("subjectGrid"); g.innerHTML = "";
+      SUBJECTS.forEach(s => {
+        const active = state.subject.id === s.id;
+        const b = document.createElement("button");
+        b.onclick = () => { state.subject = s; liveTopicCache = ""; saveState(); toast(`স্থায়ী বিষয় সেট হয়েছে: ${s.name}`, "ok"); };
+        b.className = `px-3 py-2 rounded-xl text-xs font-semibold border transition ${active ? "bg-indigo-600 border-indigo-400 text-white shadow-lg" : "bg-slate-950 border-white/10 text-slate-300 hover:bg-white/10"}`;
+        b.innerText = `${s.icon} ${s.name}`;
+        g.appendChild(b);
+      });
+      const hasFeed = Boolean(state.subject.type === "crypto" || state.subject.rss);
+      document.getElementById("fetchLiveBtn").classList.toggle("hidden", !hasFeed);
+    }
+
+    function lockSubject() {
+      const custom = document.getElementById("customSubjectInput").value.trim();
+      if (!custom) return toast("কাস্টম বিষয়ের নাম লিখুন অথবা উপরের বাটন থেকে বেছে নিন।", "err");
+      state.subject = { id: "custom", name: custom };
+      liveTopicCache = ""; saveState();
+      toast(`স্থায়ী বিষয় সেট হয়েছে: ${custom}`, "ok");
+    }
+
+    function savePlatforms() {
+      Object.keys(state.platforms).forEach(p => { const el = document.getElementById("plat_" + p); if (el) state.platforms[p] = el.checked; });
+      state.accounts.fbPage = document.getElementById("acc_fbPage").value.trim();
+      state.accounts.xHandle = document.getElementById("acc_xHandle").value.trim();
+      state.accounts.igUser = document.getElementById("acc_igUser").value.trim();
+      saveState();
+    }
+
+    function saveAllSettings() {
+      Object.keys(state.connections).forEach(k => { const el = document.getElementById("c_" + k); if (el) state.connections[k] = el.value.trim(); });
+      saveState(); toast("সব API ও কানেকশন সেভ হয়েছে!", "ok");
+    }
+
+    async function fetchLiveForSubject(silent = false) {
+      const box = document.getElementById("liveFeedBox"), grid = document.getElementById("liveNewsGrid"), tick = document.getElementById("cryptoTicker");
+      if (!silent) { box.classList.remove("hidden"); grid.innerHTML = "<p class='text-xs text-cyan-400'>⏳ লাইভ ডেটা আসছে...</p>"; }
+      tick.classList.add("hidden");
+      try {
+        let items = [], tickerTxt = "";
+        if (state.subject.type === "crypto") {
+          const [pr, nw] = await Promise.all([
+            fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=usd&include_24hr_change=true").then(r => r.json()).catch(() => null),
+            fetch("https://min-api.cryptocompare.com/data/v2/news/?lang=EN").then(r => r.json())
+          ]);
+          if (pr?.bitcoin) {
+            tickerTxt = `BTC: $${pr.bitcoin.usd} (${pr.bitcoin.usd_24h_change.toFixed(1)}%), ETH: $${pr.ethereum.usd}, SOL: $${pr.solana.usd}`;
+            if (!silent) { tick.classList.remove("hidden"); tick.innerHTML = `<span class="px-2.5 py-1 rounded bg-slate-900 border border-white/10 text-amber-300">📊 ${tickerTxt}</span>`; }
+          }
+          items = (nw.Data || []).slice(0, 6).map(x => ({ title: x.title, body: (x.body || "").slice(0, 300), img: x.imageurl || "" }));
+        } else if (state.subject.rss) {
+          const d = await (await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(state.subject.rss)}`)).json();
+          items = (d.items || []).slice(0, 6).map(x => ({ title: x.title, body: (x.description || "").replace(/<[^>]*>/g, "").slice(0, 300), img: x.thumbnail || "" }));
+        }
+        if (items.length) {
+          const pick = items[Math.floor(Math.random() * Math.min(3, items.length))];
+          liveTopicCache = `${pick.title}\n${pick.body}${tickerTxt ? "\nMarket: " + tickerTxt : ""}`;
+          if (pick.img?.startsWith("http")) lastImageUrl = pick.img;
+        }
+        if (!silent) {
+          grid.innerHTML = "";
+          items.forEach(it => {
+            const d = document.createElement("div"); d.className = "bg-slate-900 border border-white/10 p-2.5 rounded-lg text-xs cursor-pointer hover:border-cyan-400";
+            d.onclick = () => { liveTopicCache = it.title + "\n" + it.body; if (it.img) lastImageUrl = it.img; toast("খবরটি সিলেক্ট হয়েছে! এখন Run চাপুন।", "ok"); };
+            d.innerText = it.title; grid.appendChild(d);
+          });
+        }
+        return liveTopicCache;
+      } catch { return ""; }
+    }
+
+    function handlePhoto(e) {
+      const f = e.target.files[0]; if (!f) return;
+      uploadedPhotoMime = f.type || "image/jpeg";
+      const r = new FileReader(); r.onload = ev => { uploadedPhotoB64 = ev.target.result.split(",")[1]; toast("ছবি লোড হয়েছে!", "ok"); };
+      r.readAsDataURL(f);
+    }
+
+    async function detectGeminiModels(silent = false) {
+      const key = (document.getElementById("c_geminiKey").value || state.connections.geminiKey).trim();
+      if (!key) { if (!silent) toast("Gemini API Key দিন।", "err"); return null; }
+      try {
+        const d = await (await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`)).json();
+        if (d.error) throw new Error(d.error.message);
+        const models = (d.models || []).filter(m => m.supportedGenerationMethods?.includes("generateContent") && m.name.includes("gemini")).map(m => m.name.replace("models/", "")).sort((a, b) => (b.includes("flash") ? 1 : 0) - (a.includes("flash") ? 1 : 0));
+        state.connections.geminiKey = key; state.connections.availableModels = models;
+        if (!models.includes(state.connections.geminiModel)) state.connections.geminiModel = models[0];
+        saveState();
+        if (!silent) toast(`মডেল লোড সফল: ${state.connections.geminiModel}`, "ok");
+        return state.connections.geminiModel;
+      } catch (e) { if (!silent) toast("Key Error: " + e.message, "err"); return null; }
+    }
+
+    async function uploadToImgBB(b64) {
+      if (!state.connections.imgbbKey || !b64) return "";
+      const form = new FormData(); form.append("image", b64);
+      const d = await (await fetch(`https://api.imgbb.com/1/upload?key=${encodeURIComponent(state.connections.imgbbKey)}`, { method: "POST", body: form })).json();
+      return d.success ? d.data.url : "";
+    }
+
+    function makeAutoGraphicB64(title) {
+      const c = document.getElementById("autoGraphicCanvas"), ctx = c.getContext("2d");
+      const g = ctx.createLinearGradient(0, 0, 1080, 1080); g.addColorStop(0, "#1e1b4b"); g.addColorStop(1, "#090d1f");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 1080, 1080);
+      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 14; ctx.strokeRect(45, 45, 990, 990);
+      ctx.fillStyle = "#fbbf24"; ctx.font = "bold 38px sans-serif"; ctx.fillText(state.subject.name.toUpperCase(), 90, 150);
+      ctx.fillStyle = "#ffffff"; ctx.font = "bold 56px sans-serif";
+      let line = "", y = 300;
+      for (let w of title.split(/\s+/)) {
+        if (ctx.measureText(line + w).width > 890) { ctx.fillText(line, 90, y); line = w + " "; y += 74; } else line += w + " ";
+      }
+      ctx.fillText(line, 90, y);
+      return c.toDataURL("image/png").split(",")[1];
+    }
+
+    function logPipe(txt) { const box = document.getElementById("pipelineLog"); box.classList.remove("hidden"); const p = document.createElement("p"); p.innerText = txt; box.appendChild(p); }
+
+    async function runAutopilotCycle() {
+      if (!state.connections.geminiKey) { toast("নিচে ৪নং সেকশনে আপনার Gemini API Key সেভ করুন!", "err"); return scrollToEl("apiSection"); }
+      const btn = document.getElementById("runOnceBtn"); btn.disabled = true; btn.innerText = "⏳ AI কাজ করছে...";
+      document.getElementById("pipelineLog").innerHTML = "";
+
+      try {
+        if (!liveTopicCache && (state.subject.type === "crypto" || state.subject.rss)) {
+          logPipe(`1️⃣ [${state.subject.name}] থেকে তাজা লাইভ তথ্য আনা হচ্ছে...`);
+          await fetchLiveForSubject(true);
+        }
+        if (uploadedPhotoB64 && state.connections.imgbbKey) {
+          logPipe("📸 আপলোড করা ছবি ImgBB ক্লাউডে হোস্ট হচ্ছে...");
+          lastImageUrl = await uploadToImgBB(uploadedPhotoB64);
+        }
+
+        const activePlats = Object.keys(state.platforms).filter(k => state.platforms[k]);
+        if (!activePlats.length) throw new Error("কমপক্ষে ১টি সোশ্যাল মিডিয়া টিক দিন!");
+
+        logPipe(`2️⃣ নির্বাচিত বিষয় [${state.subject.name}] নিয়ে AI সব সিলেক্টেড মিডিয়ার জন্য লিখছে...`);
+        const prompt = `You are an autonomous AI Social Media Manager permanently assigned to the subject: "${state.subject.name}".
+Context / Live Update: "${liveTopicCache || "Create a fresh, engaging, high-value update today on " + state.subject.name}"
+Language: ${document.getElementById("autoLang").value}
+Generate optimized posts ONLY for these active platforms: ${activePlats.join(", ")}.
+Return ONLY valid JSON with key "title" and keys for each requested platform (${activePlats.join(", ")}). Follow platform rules strictly (twitter <=270 chars, bluesky <=280 chars, instagram with 15 hashtags, blog using <h2>/<p>).`;
+
+        const parts = [{ text: prompt }];
+        if (uploadedPhotoB64) parts.push({ inline_data: { mime_type: uploadedPhotoMime, data: uploadedPhotoB64 } });
+
+        let model = state.connections.geminiModel || "gemini-2.5-flash";
+        let res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(state.connections.geminiKey)}`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: "application/json" } })
+        });
+        let data = await res.json();
+        if (!res.ok && res.status === 404) {
+          model = await detectGeminiModels(true);
+          if (model) {
+            res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(state.connections.geminiKey)}`, {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: "application/json" } })
+            });
+            data = await res.json();
+          }
+        }
+        if (!res.ok) throw new Error(data.error?.message || "Gemini Error");
+
+        lastBundle = JSON.parse(data.candidates[0].content.parts[0].text.replace(/```json|```/g, "").trim());
+        if (!lastImageUrl && state.connections.imgbbKey) lastImageUrl = await uploadToImgBB(makeAutoGraphicB64(lastBundle.title || state.subject.name));
+
+        renderResults(activePlats);
+        state.history.unshift({ id: Date.now(), subject: state.subject.name, title: lastBundle.title || state.subject.name, bundle: lastBundle, time: new Date().toLocaleString("bn-BD") });
+        saveState();
+
+        logPipe("3️⃣ সিলেক্ট করা মিডিয়াগুলোতে অটো-পোস্ট পাঠানো হচ্ছে...");
+        await publishSelectedPlatforms();
+        liveTopicCache = "";
+        toast("সম্পূর্ণ AI অটোমেশন সফল হয়েছে!", "ok");
+      } catch (e) { logPipe("❌ ত্রুটি: " + e.message); toast(e.message, "err"); }
+      finally { btn.disabled = false; btn.innerText = "🚀 এখনই নির্বাচিত বিষয়ে AI কনটেন্ট তৈরি ও অটো-পোস্ট করুন"; }
+    }
+
+    function renderResults(plats) {
+      document.getElementById("resultsSection").classList.remove("hidden");
+      const g = document.getElementById("resultsGrid"); g.innerHTML = "";
+      plats.forEach(p => {
+        if (!lastBundle[p]) return;
+        const d = document.createElement("div"); d.className = "glass rounded-2xl p-4 space-y-2 border border-white/10";
+        d.innerHTML = `<div class="flex justify-between"><span class="text-xs font-bold text-cyan-300 uppercase">${p}</span><button onclick="navigator.clipboard.writeText(document.getElementById('out_${p}').value);toast('কপি!','ok')" class="text-[11px] px-2 py-0.5 rounded bg-white/10">Copy</button></div><textarea id="out_${p}" rows="5" class="w-full p-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs">${lastBundle[p]}</textarea>`;
+        g.appendChild(d);
+      });
+    }
+
+    async function publishSelectedPlatforms() {
+      if (!lastBundle) return;
+      const c = state.connections;
+      if (state.platforms.telegram && c.tgToken && c.tgChatId && lastBundle.telegram) {
+        try {
+          const ep = lastImageUrl ? "sendPhoto" : "sendMessage";
+          const body = lastImageUrl ? { chat_id: c.tgChatId, photo: lastImageUrl, caption: lastBundle.telegram.slice(0, 1020) } : { chat_id: c.tgChatId, text: lastBundle.telegram.slice(0, 4090) };
+          const r = await (await fetch(`https://api.telegram.org/bot${c.tgToken}/${ep}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+          if (r.ok) logPipe("✅ Telegram-এ লাইভ অটো-পোস্ট সম্পন্ন!");
+        } catch {}
+      }
+      if (state.platforms.bluesky && c.bskyHandle && c.bskyPass && lastBundle.bluesky) {
+        try {
+          const a = await (await fetch("https://bsky.social/xrpc/com.atproto.server.createSession", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ identifier: c.bskyHandle, password: c.bskyPass }) })).json();
+          if (a.accessJwt) {
+            const r = await fetch("https://bsky.social/xrpc/com.atproto.repo.createRecord", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + a.accessJwt }, body: JSON.stringify({ repo: a.did, collection: "app.bsky.feed.post", record: { text: lastBundle.bluesky.slice(0, 295), createdAt: new Date().toISOString() } }) });
+            if (r.ok) logPipe("✅ Bluesky-তে লাইভ অটো-পোস্ট সম্পন্ন!");
+          }
+        } catch {}
+      }
+      if (state.platforms.blog && c.wpUrl && c.wpUser && c.wpPass && lastBundle.blog) {
+        try {
+          const r = await fetch(`${c.wpUrl.replace(/\/$/, "")}/wp-json/wp/v2/posts`, { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Basic " + btoa(`${c.wpUser}:${c.wpPass}`) }, body: JSON.stringify({ title: lastBundle.title || state.subject.name, content: lastBundle.blog, status: "publish" }) });
+          if (r.ok) logPipe("✅ WordPress-এ ব্লগ পাবলিশ সম্পন্ন!");
+        } catch {}
+      }
+      if (c.webhookUrl) {
+        try {
+          const r = await fetch(c.webhookUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subject: state.subject.name, image_url: lastImageUrl, accounts: state.accounts, posts: lastBundle }) });
+          if (r.ok) logPipe("✅ Webhook (Facebook/Twitter/Instagram/Others)-এ অটো-পোস্ট পাঠানো হয়েছে!");
+        } catch {}
+      }
+    }
+
+    function toggleAlwaysOnLoop() {
+      const btn = document.getElementById("loopBtn");
+      if (loopTimer) {
+        clearInterval(loopTimer); loopTimer = null;
+        btn.innerText = "▶ চালু করুন"; btn.className = "ml-auto px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold";
+        return toast("অটো-লুপ বন্ধ হয়েছে।", "info");
+      }
+      const mins = Math.max(1, parseInt(document.getElementById("loopMinutes").value || "60"));
+      runAutopilotCycle();
+      loopTimer = setInterval(runAutopilotCycle, mins * 60000);
+      btn.innerText = "⏹ বন্ধ করুন"; btn.className = "ml-auto px-4 py-2 rounded-lg bg-rose-600 text-white text-xs font-bold";
+      toast(`প্রতি ${mins} মিনিট পরপর '${state.subject.name}' বিষয়ে অটো-পোস্ট চলবে!`, "ok");
+    }
+
+    function toggleHistoryDrawer() {
+      const d = document.getElementById("historyDrawer"); d.classList.toggle("hidden");
+      const l = document.getElementById("historyList");
+      l.innerHTML = state.history.length ? "" : "<p class='text-xs text-slate-400'>এখনো কোনো হিস্ট্রি নেই।</p>";
+      state.history.slice(0, 12).forEach(h => {
+        const div = document.createElement("div"); div.className = "bg-slate-950 border border-white/10 p-3 rounded-xl text-xs space-y-1";
+        div.innerHTML = `<span class="text-amber-300 font-bold">${h.subject}</span><p class="font-semibold text-white line-clamp-1">${h.title}</p><span class="text-[10px] text-slate-400">${h.time}</span>`;
+        l.appendChild(div);
+      });
+    }
+
+    refreshUI();
+  </script>
+</body>
+</html>
